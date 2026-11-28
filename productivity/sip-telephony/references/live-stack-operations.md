@@ -66,6 +66,46 @@ Beobachten waehrend des Gespraechs:
   `Anrufer:`-Eintrag (z. B. „Ruf kann derzeit nicht entgegengenommen werden“) — nicht als
   Nutzerfeedback fehldeuten.
 
+## 2a. Billiger Weg: Ansage / Abfrage nach Signalton (ohne Realtime-Session)
+
+Fuer Infos und Alerts braucht es **keine** OpenAI-Realtime-Session. Der urspruengliche
+Stack ist intakt und laeuft ueber `$HERMES_HOME/scripts/voice_call.py` (Call-File-Weg,
+SetVar `HERMES_SOUND`) mit den Dialplan-Kontexten `[announce]` und `[converse]`:
+
+```bash
+# Ansage abspielen, danach auflegen (billigster Fall, ein Anruf)
+python3 $HERMES_HOME/scripts/voice_call.py --target handy --play /pfad/ton.mp3 --name alert
+
+# Ansage + Frage, dann Aufnahme und Transkription (Zweiweg ohne Realtime)
+python3 $HERMES_HOME/scripts/voice_call.py --target handy --play /pfad/frage.mp3 \
+        --name frage --record --transcribe
+```
+
+`--play` installiert das Audio als rohe `.sln16` + `.ulaw` unter
+`/usr/share/asterisk/sounds/custom/` (16-kHz-WAV half nicht, siehe Abschnitt 5).
+Die Rufnummernanzeige ist auf diesem Weg korrekt (gemessen: `From:
+<sip:SIP_NUMBER@sip.plusnet.de>`), weil das Call-File eine `CallerID:`-Zeile traegt.
+Berichtigt 28.11.2026: `[converse]` schrieb ins Leere — siehe Fallen unten.
+
+Fuer Alerts aus Cronjobs gibt es den Einzeiler `$HERMES_HOME/scripts/hermes_alert.sh`:
+Text -> ElevenLabs-Sprachdatei -> Anruf (Kontext `announce`), alles ohne Realtime-Session.
+
+```bash
+$HERMES_HOME/scripts/hermes_alert.sh "Server-Alarm: Speicher fast voll." handy
+$HERMES_HOME/scripts/hermes_alert.sh --record "Bitte kurz bestaetigen." handy
+# Cronjob: nur anrufen, wenn der Test fehlschlaegt
+$HERMES_HOME/scripts/hermes_alert.sh --if-cmd "systemctl is-active foo" "foo ist ausgestiegen." handy
+```
+
+Optionen: `--record` (Antwort + Transkript), `--dry-run` (nur Sprachdatei), `--quiet`,
+`--voice ID`, `--name NAME`, `--if-cmd "CMD"` (Tor: nur bei Exitcode 0 wird gewaehlt —
+sonst Exit 0 ohne Anruf), `--force`. Die Sperre gegen Parallelandrufe ist eingebaut.
+Sprachdatei kommt aus `ELEVENLABS_API_KEY` in `$HERMES_HOME/.env`; Standardstimme ist
+ElevenLabs „Adam“ (`pNInz6obpgDQGcFmaJgB`, Modell `eleven_multilingual_v2`) — dieselben
+Vorgaben wie `text_to_speech`. Verifiziert 28.11.2026: Anruf angenommen, Ansage gespielt
+(CDR `disposition=ANSWERED`, 7 s billsec bei 7,8 s Prompt), Tor-Fall ohne Anruf, `--dry-run`
+mit echter Sprachdatei.
+
 ## 3. Persona, Stimme, Modell
 
 `$HERMES_HOME/rt-bridge.env`:
@@ -164,6 +204,15 @@ kurz nach“). Reine Selbstwissens-Fragen (Aufbau/Anbieter) deckt auch Abschnitt
 - **Kanal ohne Bruecken-ID = klingelt noch**, mit Bruecken-ID = abgenommen; die Bruecke startet
   die Sitzung erst beim Abnehmen.
 - **Notrufnummern nie** — keine Ausnahmen.
+- **Aufnahme-Ziel darf nicht unter `/tmp` und nicht unter `/var/spool/asterisk` liegen.**
+  `Record()` in `[converse]` braucht ein Verzeichnis, in das der Benutzer `asterisk`
+  schreiben darf; `/tmp/hermes_call` wird zusaetzlich von systemd-tmpfiles weggeraeumt
+  (und ein von ubuntu angelegtes Verzeichnis ist fuer asterisk nicht schreibbar →
+  **stiller** Fehlschlag, gar keine Datei). `/var/spool/asterisk` ist dagegen
+  `750 asterisk:root` — ubuntu kommt nicht hinein und meldet dann „keine Aufnahme
+  entstanden“, obwohl die Datei da ist. Richtig ist `/var/lib/hermes-call`
+  (`asterisk:asterisk 775`, wird von `gen_configs.py` angelegt); `voice_call.py`,
+  `gen_configs.py` ([converse]) und `FO_REC_DIR` muessen dazu passen.
 - **Keine zwei Anrufe parallel.** Wird gewaehlt, waehrend ein `PJSIP/fo-endpoint`-Kanal
   noch offen ist, klingelt das Ziel doppelt und landet oft in der Mobilbox, waehrend der
   erste Anruf weiterlaeuft. `scripts/hermes_call.sh` prueft das selbst und verweigert
