@@ -56,6 +56,76 @@ Debug TUI cursor/selection feedback for braille users.
 **Tags:** accessibility, braille, screen-reader, tui, ncurses, dialog, whiptail, debconf, pty
 **Path:** `software-development/terminal-ui-accessibility/`
 
+### research-execution
+
+Use for live research, product claims, accessibility checks.
+
+**Category:** research
+**Path:** `research/research-execution/`
+
+### upstream-bug-reporting
+
+Use when filing a bug upstream. Prove the report arrived.
+
+**Category:** software-development
+**Tags:** bug-report, debian, bts, upstream, email, smtp, greylisting, patch
+**Path:** `software-development/upstream-bug-reporting/`
+
+### coding-workflow
+
+Use when coding a repo: plan, Codex build, review, PR.
+
+**Category:** software-development
+**Tags:** coding, codex, delegation, review, planning, workflow
+**Path:** `software-development/coding-workflow/`
+
+### host-resource-triage
+
+Use when a Linux host is short on RAM, swap or disk.
+
+**Category:** sysadmin
+**Tags:** linux, memory, swap, zram, systemd, tuning, embedded
+**Path:** `sysadmin/host-resource-triage/`
+
+### cloud-browser-sessions
+
+Use when a headless agent needs a persistent-login browser.
+
+**Tags:** browser, cdp, browser-use, cloud-browser, login, cookies, headless, portal, 2fa
+**Path:** `cloud-browser-sessions/`
+
+### used-market-valuation
+
+Use when pricing used gear for sale from listing data.
+
+**Category:** productivity
+**Tags:** Pricing, Resale, Listings, Research
+**Path:** `productivity/used-market-valuation/`
+
+### consumer-deal-research
+
+Use when finding the cheapest all-in consumer deal.
+
+**Category:** productivity
+**Tags:** Deals, Prices, Comparison, Contracts, Shopping, Research
+**Path:** `productivity/consumer-deal-research/`
+
+### sip-telephony
+
+Use when an existing SIP number should make agent calls.
+
+**Category:** productivity
+**Tags:** telephony, sip, voip, asterisk, freeswitch, twilio, vapi, livekit, openai-realtime, calls, tts, stt
+**Path:** `productivity/sip-telephony/`
+
+### official-form-filling
+
+Find, triage and fill official PDF forms accessibly.
+
+**Category:** productivity
+**Tags:** forms, pdf, bureaucracy, accessibility, overlay
+**Path:** `productivity/official-form-filling/`
+
 ## Install
 
 Copy a skill directory into your Hermes skills tree, for example:
