@@ -135,9 +135,11 @@ mkdir -p ~/.hermes/skills/creative
 cp -r creative/vector-score-to-musicxml ~/.hermes/skills/creative/
 ```
 
-Some skills reference general-purpose skills such as `pdf`,
-`ocr-and-documents` and `accessible-visual-verification`; those ship with
-Hermes Agent or are available separately.
+Some skills reference general-purpose skills such as `pdf` (which ships
+with Hermes Agent) and `ocr-and-documents` or
+`accessible-visual-verification` (available separately). If a referenced
+skill is not in this repo, it is not a missing file — look for it in your
+own Hermes skills tree or the Hermes skill collection.
 
 ## License
 
