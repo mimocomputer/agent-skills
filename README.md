@@ -41,6 +41,21 @@ Use when a MuseScore 4 QML plugin must run headless.
 **Tags:** musescore, plugin, qml, headless, xvfb, xdotool
 **Path:** `productivity/musescore-headless-plugin/`
 
+### abandoned-software-recovery
+
+Use when software vanished from the web; recover it.
+
+**Tags:** web-archive, wayback, recovery, wince-cab, retro-software, accessibility
+**Path:** `abandoned-software-recovery/`
+
+### terminal-ui-accessibility
+
+Debug TUI cursor/selection feedback for braille users.
+
+**Category:** software-development
+**Tags:** accessibility, braille, screen-reader, tui, ncurses, dialog, whiptail, debconf, pty
+**Path:** `software-development/terminal-ui-accessibility/`
+
 ## Install
 
 Copy a skill directory into your Hermes skills tree, for example:
