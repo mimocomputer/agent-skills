@@ -126,6 +126,14 @@ Find, triage and fill official PDF forms accessibly.
 **Tags:** forms, pdf, bureaucracy, accessibility, overlay
 **Path:** `productivity/official-form-filling/`
 
+### accessible-visual-verification
+
+Verify doc page bounds for blind users via rendered pages.
+
+**Category:** productivity
+**Tags:** accessibility, blind, screen-reader, vision, pdf, verification
+**Path:** `productivity/accessible-visual-verification/`
+
 ## Install
 
 Copy a skill directory into your Hermes skills tree, for example:
