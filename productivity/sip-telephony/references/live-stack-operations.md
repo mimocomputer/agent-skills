@@ -164,6 +164,11 @@ kurz nach“). Reine Selbstwissens-Fragen (Aufbau/Anbieter) deckt auch Abschnitt
 - **Kanal ohne Bruecken-ID = klingelt noch**, mit Bruecken-ID = abgenommen; die Bruecke startet
   die Sitzung erst beim Abnehmen.
 - **Notrufnummern nie** — keine Ausnahmen.
+- **Keine zwei Anrufe parallel.** Wird gewaehlt, waehrend ein `PJSIP/fo-endpoint`-Kanal
+  noch offen ist, klingelt das Ziel doppelt und landet oft in der Mobilbox, waehrend der
+  erste Anruf weiterlaeuft. `scripts/hermes_call.sh` prueft das selbst und verweigert
+  (Ausnahme `--force`). Manuell nie zwei `channel originate` hintereinander absetzen;
+  erst `sudo asterisk -rx "channel request hangup all"`.
 - **`/tmp/hermes_call` wird von tmpfiles gepruned.** Der Dump-Pfad wurde in `__init__`
   geoeffnet; fehlte der Ordner, starb JEDER ankommende Kanal mit `FileNotFoundError`
   (`Unhandled exception in client_connected_cb`) — der Anruf klingelte durch, es kam aber
