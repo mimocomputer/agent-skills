@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [coding, codex, delegation, review, planning, workflow]
-    related_skills: [codex, requesting-code-review, test-driven-development, plan, github]
+    related_skills: [codex, requesting-code-review, test-driven-development, github]
 ---
 
 # Coding-Workflow: Supervisor + Codex + unabhängiges Review

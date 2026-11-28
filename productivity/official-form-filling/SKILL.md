@@ -9,7 +9,7 @@ metadata:
   hermes:
     tags: [forms, pdf, bureaucracy, accessibility, overlay]
     category: productivity
-    related_skills: [pdf, accessible-visual-verification, ocr-and-documents]
+    related_skills: [pdf, accessible-visual-verification]
 ---
 
 # Official Form Filling

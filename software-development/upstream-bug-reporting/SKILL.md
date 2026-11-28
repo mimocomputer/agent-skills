@@ -9,7 +9,7 @@ metadata:
   hermes:
     tags: [bug-report, debian, bts, upstream, email, smtp, greylisting, patch]
     category: software-development
-    related_skills: [terminal-ui-accessibility, github-issues, github-pr-workflow]
+    related_skills: [terminal-ui-accessibility, github]
 ---
 
 # Filing a Bug (or Patch) Upstream

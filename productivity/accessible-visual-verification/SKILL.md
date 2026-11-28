@@ -9,7 +9,7 @@ metadata:
   hermes:
     tags: [accessibility, blind, screen-reader, vision, pdf, verification]
     category: productivity
-    related_skills: [pdf, ocr-and-documents]
+    related_skills: [pdf]
 ---
 
 # Accessible Visual Verification

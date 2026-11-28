@@ -9,7 +9,7 @@ metadata:
   hermes:
     tags: [musicxml, mxl, music-braille, daisy, accessibility, musescore, engraving]
     category: creative
-    related_skills: [accessible-visual-verification, ocr-and-documents]
+    related_skills: [accessible-visual-verification, pdf]
 ---
 
 # MusicXML Engraving & Accessibility (DAISY Guidelines)
