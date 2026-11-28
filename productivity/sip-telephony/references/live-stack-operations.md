@@ -44,9 +44,9 @@ journalctl --user -u hermes-realtime-bridge -f
 sudo asterisk -rx "pjsip show registrations"
 sudo asterisk -rx "core show channels concise"      # leer = kein Gespraech
 
-# Anruf ausloesen (Test; funktioniert zuverlaessig)
-TARGET=$(grep -oP '^handy=\K.*' $HERMES_HOME/sip-targets.env | tr -d ' ')
-sudo asterisk -rx "channel originate PJSIP/${TARGET}@fo-endpoint extension s@ai"
+# Anruf ausloesen (Test; funktioniert zuverlaessig) — MIT Rufnummernanzeige
+TARGET=$(grep -oP '^handy=\K.*' $HERMES_HOME/sip-targets.env | tr -d ' +')
+sudo asterisk -rx "channel originate Local/${TARGET}@ai-out extension s@ai"
 
 # Auflegen / aufraeumen
 sudo asterisk -rx "channel request hangup all"
@@ -112,15 +112,22 @@ wieder das schmalbandige Paketmodul aktiv). Neu installieren mit
 `sudo $HERMES_HOME/asterisk/wideband-audiosocket/build.sh --install`.
 Grundlagen und Messungen: `references/audio-quality-and-codecs.md`.
 
-## 6. Die KI weiss zu wenig (Stand Nov 2026)
+## 6. Wissensfragen der KI (Stand Nov 2026)
 
-Die Realtime-Sitzung bekommt nur `instructions` + Greeting; sie hat **keine** Werkzeuge
-(`grep '"tools"' realtime_bridge.py` → 0) und keinen Zugriff auf Gedaechtnis oder Dateien.
-Deshalb beantwortet sie Fragen zum eigenen Aufbau falsch, wenn das nicht in den Instruktionen
-steht. Ausbaustufen: (a) Selbstwissen in `HERMES_RT_INSTRUCTIONS` (erledigt, Abschnitt 3),
-(b) `session.tools` als **Funktionswerkzeug** — die Bruecke fuehrt es lokal aus und schiebt
-das Ergebnis zurueck (kein Firewall-Eingriff, im Gegensatz zu MCP-Werkzeugen, die OpenAI
-selbst aufruft), z. B. ein Werkzeug „frage die volle Hermes-Sitzung“ fuer schwere Fragen.
+Die Realtime-Sitzung bekommt `instructions` + Greeting. Zusaetzlich ist jetzt das
+**Funktionswerkzeug `frage_hermes`** verdrahtet: Die Bruecke fuehrt es LOKAL aus
+(`hermes chat -q <frage> --oneshot -Q -t <toolsets> --max-turns 4` als Unterprozess) und
+schiebt nur den Antworttext zurueck — kein Firewall-Eingriff, im Gegensatz zu MCP-Werkzeugen,
+die OpenAI selbst aufruft. Steuerung in `rt-bridge.env`: `HERMES_RT_QUERY_TOOLSETS`
+(Standard `web,search,vision,session_search` — bewusst **ohne** `terminal`/`file`/`memory`,
+weil Anrufer-Audio nicht vertrauenswuerdig ist) und `HERMES_RT_QUERY_TIMEOUT` (Sekunden).
+Beleg im Log: `* Werkzeug frage_hermes: '<frage>'` / `  Antwort: <text>`.
+
+Grenzen: Der Unterprozess erbt Julians `display.personality: pirate` — deshalb traegt der
+Prompt die Anweisung „normale Sprache, kein Rollenspiel“, und die Realtime-Instruktion sagt
+„fasse in eigenen Worten zusammen“. Ohne diese zwei Bremsen antwortet die Stimme im Piraten-Ton.
+Der Aufruf dauert 5–25 s; die Instruktion laesst die KI das vorher ankuendigen („Ich schaue
+kurz nach“). Reine Selbstwissens-Fragen (Aufbau/Anbieter) deckt auch Abschnitt 3 ab.
 
 ## 7. Fallen, die schon Geld/Zeit gekostet haben
 
@@ -135,3 +142,25 @@ selbst aufruft), z. B. ein Werkzeug „frage die volle Hermes-Sitzung“ fuer sc
 - **Kanal ohne Bruecken-ID = klingelt noch**, mit Bruecken-ID = abgenommen; die Bruecke startet
   die Sitzung erst beim Abnehmen.
 - **Notrufnummern nie** — keine Ausnahmen.
+- **`/tmp/hermes_call` wird von tmpfiles gepruned.** Der Dump-Pfad wurde in `__init__`
+  geoeffnet; fehlte der Ordner, starb JEDER ankommende Kanal mit `FileNotFoundError`
+  (`Unhandled exception in client_connected_cb`) — der Anruf klingelte durch, es kam aber
+  kein Ton. `_open_dump()` legt den Ordner jetzt selbst an und schluckt Fehler; nach einem
+  `/tmp`-Aufraeumen trotzdem einmal `mkdir -p /tmp/hermes_call`.
+- **Kein Feedback bei einem Crash vor dem ersten Ton** (Anrufer hoert Stille, Verbindung
+  steht): Erfolg/Abbruch immer in `journalctl --user -u hermes-realtime-bridge` pruefen,
+  nicht im Rueckgabewert von `channel originate`.
+- **Immer `Local/<ziel>@ai-out`, nie direkt `PJSIP/<ziel>@fo-endpoint`.** `channel
+  originate` direkt auf den Endpunkt erbt den CallerID des CLI-Kanals, und der heisst
+  `"Anonymous"` — das Mobiltelefon zeigt dann „anonym“. `[ai-out]` (aus `gen_configs.py`)
+  leert `CALLERID(name)`, setzt `CALLERID(num)` und waehlt selbst; der von `Dial()`
+  erzeugte PJSIP-Kanal erbt das → `From: <sip:SIP_NUMBER@sip.plusnet.de>` (ohne
+  Anzeigename). Zielargument ohne fuehrendes `+` (Muster `_X.`), das `+` setzt der Dialplan.
+  Der Endpunkt-`callerid` in `pjsip.conf` ist fuer ausgehende Anrufe **wirkungslos**.
+- **Rufnummernanzeige messen**: neben dem Anruf
+  `sudo tcpdump -i any -s0 -A -w /tmp/sip.pcap 'udp port 5060'` laufen lassen, danach
+  `sudo tcpdump -r /tmp/sip.pcap -A | grep -E "INVITE sip:|^From:"`. Der `From`-Header
+  verraet den Anzeigenamen; die CDR/`channelstats`-CallerID allein sagt nichts darueber.
+- **Transkription der Gegenseite** laeuft mit `language: de` (frueher ohne Sprachangabe →
+  das Modell erkannte tuerkische/ungarische Fragmente). Rein kosmetisch fuers Log; das
+  Modell selbst versteht das Rohaudio.
