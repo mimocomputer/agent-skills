@@ -48,6 +48,9 @@ sudo asterisk -rx "core show channels concise"      # leer = kein Gespraech
 TARGET=$(grep -oP '^handy=\K.*' $HERMES_HOME/sip-targets.env | tr -d ' +')
 sudo asterisk -rx "channel originate Local/${TARGET}@ai-out extension s@ai"
 
+# Besser: Helfer mit individueller Begruessung (setzt rt-call.env und waehlt)
+$HERMES_HOME/scripts/hermes_call.sh handy "Melde dich freundlich als Hermes."
+
 # Auflegen / aufraeumen
 sudo asterisk -rx "channel request hangup all"
 ```
@@ -76,6 +79,25 @@ Beobachten waehrend des Gespraechs:
 
 Nach Aenderung: `systemctl --user restart hermes-realtime-bridge`. Grenzen des Modells:
 siehe Abschnitt „Die KI weiss zu wenig“ unten.
+
+**Pro Anruf gilt `$HERMES_HOME/rt-call.env`** (`GREETING=…`, optional `INSTRUCTIONS=…`,
+`0600`). Die Bruecke liest die Datei bei **jedem Gespraechsbeginn neu** — eine Aenderung
+wirkt also ohne Dienst-Neustart, und fehlende Schluessel fallen auf `rt-bridge.env` zurueck.
+So wird die Begruessung individuell zum gerade getaetigten Anruf gesetzt, statt fuer alle
+Anrufe gleich zu sein. Beleg im Log: `Pro-Anruf-Datei rt-call.env: GREETING, INSTRUCTIONS`
+und `Begruessung (pro Anruf): …`. Datei danach stehen lassen oder loeschen — beides ist
+richtig, der naechste Anruf setzt sie ohnehin neu.
+
+Der uebliche Weg, beides zusammen zu setzen und zu waehlen, ist der Helfer:
+
+```bash
+$HERMES_HOME/scripts/hermes_call.sh dennis \
+  "Melde dich freundlich als Hermes und sag, dass du dich vorstellst." \
+  "Der Angerufene ist Dennis, ein Freund von Julian. Antworte locker und knapp."
+```
+
+Erstes Argument: Name aus `sip-targets.env` **oder** `+E.164`. Zweites: Begruessung.
+Drittes (optional): Instruktion nur fuer diesen Anruf.
 
 ## 4. Dialplan aendern
 
