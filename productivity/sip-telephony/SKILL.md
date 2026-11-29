@@ -28,9 +28,12 @@ wideband/module facts and the silent-feeder VAD trap; things worth adopting from
 accessibility-first portal, Piper prompts and faster-whisper as an offline fallback. His audit
 and backlog live in that repo's `docs/review-findings.md` and `docs/roadmap.md`.
 
-**Contribution rule (Julian, Nov 2026):** our PR #1 (branch `feat/packaging-and-blockers`)
-was **merged 2026-11-29**. For further repo or roadmap changes, open a **new branch and PR** —
-do not reuse the merged branch.
+**Contribution rule (Julian, Nov 2026):** we are a **collaborator** on
+`dhtstudios/TelephonyHermes` (private) — Julian's instruction is to **push directly to `main`**,
+not to open a PR. (PR #1 was merged by the owner; the later `live-bridge/` contribution was
+squashed straight onto `main` as `84da8c7` after a short-lived PR #2, which GitHub auto-marked
+merged.) Keep Conventional Commit messages and never commit secrets/tokens/phone numbers — the
+repo owner redacts those. Only fall back to a branch+PR if the user asks for review.
 
 ## When to Use
 
