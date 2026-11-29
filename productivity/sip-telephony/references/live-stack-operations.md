@@ -130,6 +130,67 @@ Kaltstartzeit, Synthese praktisch gleich). Messskript: `$HERMES_HOME/scripts/mea
 `PiperVoice.load()` scheitert mit `INVALID_PROTOBUF: Protobuf parsing failed`. Erst `git lfs pull`
 (bzw. `git lfs install`) holt die echten ~63 MB pro Modell.
 
+## 2c. Eingehende Anrufe (Empfang) — seit 29.11.2026
+
+Eingehende Anrufe auf unsere Nummer landen im Kontext `[from-fonial]` (im Endpunkt
+`context=from-fonial`). Der Kontext ist eine **PIN-Schranke** (Julians Vorgabe: 1c — PIN fuer
+alle, keine Whitelist), danach Agent oder Mailbox-Menue (2c — Nachricht oder auflegen):
+
+1. `Answer()` → `Set(INBOUND_PIN=${DB(inbound/pin)})`.
+2. `Read(PIN,custom/inbound_pin,6,,1,10)` — bis zu 6 Ziffern, mit Raute abgeschlossen, 3 Versuche.
+3. Richtig → `Dial(AudioSocket/127.0.0.1:9093/${UUID()}/c(slin16))` = **gpt-live-Bruecke (Weg A)**.
+4. Falsch/leer → `Playback(custom/inbound_menu)` → `Read(OPT,1)` → „1" → `Record(…/${CALLERID(num)}_${UNIQUEID}.wav)` → Mailbox.
+
+Bausteine:
+
+- **PIN**: `scripts/setup_inbound_pin.sh [--rotate]` erzeugt 6 Ziffern, legt sie in
+  `$HERMES_HOME/inbound.env` (0600) UND in astdb (`inbound/pin`, vom Dialplan gelesen) ab und
+  gibt den Wert **nicht** aus. Niemals auf der Kommandozeile (der Wert erscheint sonst in
+  argv/Log). Nach einem Leak: `--rotate`.
+- **Ansagen**: `scripts/gen_inbound_prompts.py` erzeugt `inbound_pin`, `inbound_pin_wrong`,
+  `inbound_menu`, `inbound_vm`, `inbound_thanks` mit Piper als `.sln16`+`.ulaw` unter
+  `/usr/share/asterisk/sounds/custom/`.
+- **Bruecke**: `hermes-live-bridge.service` (systemd user, Port 9093) ist **enabled**.
+  Begruessung/Instruktion aus `$HERMES_HOME/live-bridge.env`.
+- **Mailbox-Verarbeiter**: `scripts/inbound_vm.py` (systemd user `hermes-inbound-vm.timer`,
+  alle 2 Min) transkribiert neue Aufnahmen und mailt sie per AgentMail (`AGENT_EMAIL`,
+  REST `POST /v0/inboxes/{id}/messages/send`) an Julian; Datei wandert nach `processed/`.
+- **Test ohne echten Anruf**: `scripts/test_inbound.sh [agent|wrong] [sekunden]` — schiebt einen
+  Local-Kanal durch `[from-fonial]` und laesst die Test-Kontexte `[dtmf-test]`/`[dtmf-wrong]`
+  die PIN (aus astdb) bzw. eine falsche PIN per `SendDTMF` senden. Beide Pfade verifiziert
+  (29.11.): richtige PIN → AudioSocket-Kanal steht, gpt-live-Sitzung in ~1 s, Begruessung
+  gesprochen; falsche PIN ×3 → Menue → Aufnahme entsteht.
+- **Belege**: `sudo asterisk -rx "dialplan show from-fonial"`; im Bruecken-Log
+  `[AudioSocket] verbunden`, `GPT-Live: Session angelegt`, `GPT-Live: Verbindung connected`.
+
+**Fallen (teuer gelernt):**
+
+- **AudioSocket-Dialstring braucht einen DOPPELPUNKT**: `AudioSocket/127.0.0.1:9093/${UUID()}/c(slin16)`.
+  Mit Schraegstrich (`127.0.0.1/9093`) meldet `chan_audiosocket` „Destination could not be parsed"
+  und Dial scheitert mit cause 38.
+- **Aufnahme-Verzeichnis**: `/var/lib/hermes-call/inbox` gehoert `ubuntu:asterisk 775` — Asterisk
+  (Gruppe) schreibt die Aufnahme, `ubuntu` verarbeitet sie (Ordner-Recht noetig zum Umbenennen).
+  Mit `asterisk:asterisk` kann der Verarbeiter `processed/` nicht anlegen (PermissionError).
+- **Kurze Test-Kanaele**: `channel originate … application SendDTMF` beendet sich sofort und
+  haengt auf, bevor die WebRTC-Sitzung steht — die Bruecke wirft dann einen kosmetischen
+  aioice-Teardown-Fehler (`Transaction.__retry` auf geschlossenem Socket), der Dienst laeuft
+  weiter. Fuer Tests die Kontexte `[dtmf-test]`/`[dtmf-wrong]` mit `Wait` benutzen.
+
+**Noch offen:** ein **echter** Anruf von aussen auf +49…1248 (Stufe 0) — bisher nur synthetisch
+belegt. Ob der Provider die Nummer ueberhaupt zu uns zustellt, ist damit noch nicht bewiesen.
+
+**Falle „Anruf klingelt, landet aber in der Provider-Mailbox":** fehlt die eingehende Zuordnung,
+antwortet Asterisk auf die Provider-OPTIONS mit **404 Not Found** (`No matching endpoint found`)
+und eingehende INVITEs matchen keinen Endpunkt → der Provider laesst es klingeln und schaltet
+dann seine eigene Mailbox ein. Fix: ein `identify`-Abschnitt
+(`[fo-identify] type=identify endpoint=fo-endpoint match=<Provider-IP>`) **und** am Endpunkt
+`identify_by=ip` (das Standard-`username,ip` scheitert, weil der From-User des Providers
+`mod_sofia` heisst). Ein `pjsip reload` uebernimmt die identify oft **nicht** — Asterisk neu
+starten (`systemctl restart asterisk`). Beweis per
+`sudo timeout 40 tcpdump -i any -n 'udp port 5060 and host <provider>'`: zeigt die OPTIONS und
+unsere Antwort (vorher 404, danach 200). Provider-SBC-IPs: `match=sip.plusnet.de` loest auf den
+Pool 92.197.176–182.x auf.
+
 ## 3. Persona, Stimme, Modell
 
 `$HERMES_HOME/rt-bridge.env`:
