@@ -176,20 +176,34 @@ Bausteine:
   aioice-Teardown-Fehler (`Transaction.__retry` auf geschlossenem Socket), der Dienst laeuft
   weiter. Fuer Tests die Kontexte `[dtmf-test]`/`[dtmf-wrong]` mit `Wait` benutzen.
 
-**Noch offen:** ein **echter** Anruf von aussen auf +49…1248 (Stufe 0) — bisher nur synthetisch
-belegt. Ob der Provider die Nummer ueberhaupt zu uns zustellt, ist damit noch nicht bewiesen.
+**Falle „eingehender Anruf erreicht uns nicht" (Anruf klingelt, landet in der Provider-Mailbox):**
+Erst messen, ob ueberhaupt etwas ankommt: `sudo timeout 60 tcpdump -i any -n 'udp port 5060'`
+waehrend des Anrufs. Erscheint **kein INVITE**, routet der Provider den Anruf gar nicht zu uns —
+dann ist es kein Asterisk-Problem, und jede Aenderung bei uns ist vergebens.
 
-**Falle „Anruf klingelt, landet aber in der Provider-Mailbox":** fehlt die eingehende Zuordnung,
-antwortet Asterisk auf die Provider-OPTIONS mit **404 Not Found** (`No matching endpoint found`)
-und eingehende INVITEs matchen keinen Endpunkt → der Provider laesst es klingeln und schaltet
-dann seine eigene Mailbox ein. Fix: ein `identify`-Abschnitt
-(`[fo-identify] type=identify endpoint=fo-endpoint match=<Provider-IP>`) **und** am Endpunkt
-`identify_by=ip` (das Standard-`username,ip` scheitert, weil der From-User des Providers
-`mod_sofia` heisst). Ein `pjsip reload` uebernimmt die identify oft **nicht** — Asterisk neu
-starten (`systemctl restart asterisk`). Beweis per
-`sudo timeout 40 tcpdump -i any -n 'udp port 5060 and host <provider>'`: zeigt die OPTIONS und
-unsere Antwort (vorher 404, danach 200). Provider-SBC-IPs: `match=sip.plusnet.de` loest auf den
-Pool 92.197.176–182.x auf.
+Gemessen: Der Provider sondiert unseren registrierten Kontakt mit **OPTIONS** (an
+`sip:<user>@<oeffentliche-IP>:5060`), und Asterisk antwortet darauf **404 Not Found** (Log:
+`res_pjsip/pjsip_distributor.c: Request 'OPTIONS' … No matching endpoint found`). Nach einigen
+404ern stellt der Provider das Sondieren ein; trotz korrekter Registrierung kam **kein INVITE** an.
+
+Naheliegend und **falsch** waere, das mit einem `identify`-Abschnitt „behoben" zu nennen. Mit
+`sudo asterisk -rx "core set debug 5"` sieht man, dass die IP-Zuordnung sehr wohl greift
+(`res_pjsip_endpoint_identifier_ip.c: … matched to endpoint <ep>`), Asterisk aber **trotzdem** 404
+antwortet — reproduziert mit einem frischen Minimal-Endpunkt, unabhaengig von `identify_by=ip`,
+`match` als reine IP oder `/32`, AOR-Name = Request-URI-User und AOR-Kontakt. Der Grund in
+Asterisk 22.5.2 (Debian) blieb offen. Kein `identify` als Loesung verkaufen, solange ein OPTIONS
+nicht tatsaechlich mit 200 beantwortet wird.
+
+Naechste Pruefstelle ist deshalb die **Provider-/Portal-Seite**: ob die eingehende Weiterleitung
+der Nummer auf unser Geraet zeigt. In einem Cloud-PBX klingelt ein Anruf die Geraete des der
+Nummer **zugewiesenen Mitarbeiters** — haengt unser IP-Endgeraet unter einem *anderen*
+Mitarbeiter, klingelt es nur bei dessen Geraeten und laeuft dann in die Mailbox. (Portal-Befund:
+Nummer bei „Julian", Geraet „Hermes Agent" bei „Mimo Bot" → Verdacht, nicht gemessen.)
+
+Diagnose-Werkzeuge: `sudo asterisk -rx "pjsip show identifies"` / `"pjsip show registrations"` /
+`"core set debug 5"` (danach `core set debug 0`) / `"pjsip set logger on|off"`;
+`sudo asterisk -rx "pjsip send register fo-registration"` erzwingt eine Registrierung, auf die der
+Provider direkt mit einem OPTIONS antwortet.
 
 ## 3. Persona, Stimme, Modell
 

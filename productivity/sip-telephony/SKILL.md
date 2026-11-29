@@ -35,6 +35,12 @@ squashed straight onto `main` as `84da8c7` after a short-lived PR #2, which GitH
 merged.) Keep Conventional Commit messages and never commit secrets/tokens/phone numbers — the
 repo owner redacts those. Only fall back to a branch+PR if the user asks for review.
 
+**Frage-Regel (Julian):** Rueckfragen als **Fliesstext in der Antwort** stellen, nicht als
+blockierendes `clarify`-Formular — das laeuft ins Timeout, waehrend er nicht dabeisitzt. Er will
+die Fragen trotzdem **immer** gestellt bekommen (nicht raten); mehrere Fragen gebuendelt als
+nummerierte Liste mit Vorschlaegen, die er kurz beantworten kann. `clarify` nur, wenn beide
+nachweislich live dabeisitzen.
+
 ## When to Use
 
 - The user offers SIP credentials (user, password, server, proxy) or a trunk and asks whether the agent can call with it.
