@@ -219,6 +219,41 @@ zum Idle-Timeout und Warten auf Backend-Arbeit, solange Inferenz laeuft.
   `decision.create`, `decision.item.create/delete`, `response.item.create`, `response.create`,
   `session.close`.
 
+### Tools, Delegation und Geschwindigkeit (gemessen 30.11.2026)
+
+- **STUN kostet 5 s.** Mit `iceServers=[STUN]` braucht `setLocalDescription` 5,01 s (aioice laeuft in
+  einen Timeout), ohne STUN 0,01 s. Der Peer (OpenAI) findet unsere oeffentliche Adresse trotzdem
+  **peer-reflexiv** ueber unsere ICE-Checks — Audio fliesst (per STT geprueft). Also `HERMES_LIVE_STUN=`
+  (leer) setzen. Reine Host-Kandidaten (10.0.0.140) genuegen.
+- **`frage_hermes` als echtes Tool:** In der Responses-Delegation `delegation.responses.tools`
+  neben `web_search` eine eigene Funktion registrieren. Der Backend-Stream liefert
+  `session.delegation.created` und verschachtelte `response.event` → `response.output_item.done`
+  mit `item.type="function_call"`. Die Bruecke fuehrt den Unterprozess lokal aus und schickt
+  `response.item.create` (`function_call_output`, `call_id`, `output`) + `response.create` zurueck.
+  **Wichtig:** Das Live-Modell delegiert nur, wenn die Systemanweisung es anweist ("delegiere bei
+  Systemstatus/Dateien/aktuellem Wissen, kuendige es an"). Ohne den Satz antwortet es aus dem Stand.
+  Werkzeugumfang des Unterprozesses: `HERMES_LIVE_QUERY_TOOLSETS` (Default `web,search,session_search`;
+  **ohne** `terminal`/`file`/`memory`, weil Anruferaudio nicht vertrauenswuerdig ist).
+- **Backend-Geschwindigkeit:** `delegation.responses.reasoning.effort` (z. B. `minimal`) und
+  `delegation.responses.service_tier: "priority"` (= OpenAIs **Fast mode**, teurer). Beides ueber
+  `HERMES_LIVE_REASONING` / `HERMES_LIVE_SERVICE_TIER` steuerbar; leer = Standard.
+  **Fast mode kostet ~2x** den Standard-Tokenpreis (OpenAIs Fast-Tabelle: z. B. gpt-5.6-luna
+  $0,40/$2,40 pro 1M vs. Standard ~$0,20/$1,20).
+- **Mehrere gezielte Werkzeuge statt nur eines:** Neben `frage_hermes` ein schnelles, direktes
+  Werkzeug registrieren (z. B. `system_status`, das lokal `uptime`/`free`/`df` ausfuehrt — kein
+  LLM-Umweg, ~2 s) und beide in der Live-`Delegation policy` auflisten (die Doku empfiehlt genau
+  das: "List the capabilities your backend supports. GPT-Live uses this list to decide which
+  requests to hand off."). Dann waehlt das Live-Modell das passende Werkzeug. Der Unterprozess
+  kann ein anderes (schnelles) Modell + `--reasoning none` nutzen: `hermes chat -m <modell>
+  --reasoning none` (ueber `HERMES_LIVE_QUERY_MODEL`/`_QUERY_REASONING`). Fuer veraendernde
+  Aktionen einen Guard-Satz an die Frage haengen (`HERMES_LIVE_QUERY_GUARD`: erst per AgentMail
+  bei Julian rueckfragen); Leseabfragen frei. Voller Werkzeugsatz fuer PIN-authentifizierte
+  Anrufer: `HERMES_LIVE_QUERY_TOOLSETS=web,search,vision,session_search,terminal,file,memory`.
+- **Eingehende Sperrlogik (Dialplan):** 3 falsche PINs → auflegen (`giveup`), `0` an der
+  PIN-Stelle → Mailbox. Fehlversuche je Anrufer-ID in astdb (`inbound/fail/<cid>`); ab 5 wird
+  `inbound/block/<cid>` mit `${EPOCH}` gesetzt und fuer 1 h gesperrt (`DB_DELETE` raeumt danach
+  auf). Achtung: `database show inbound` gibt Werte im Klartext aus — PIN danach rotieren.
+
 ## Weg B (festgehalten, NICHT gebaut): Asterisk als TLS/SRTP/Opus-Bruecke zu OpenAIs SIP
 
 Falls OpenAI den Anrufschenkel selbst halten soll (eingehend/ausgehend ueber SIP): Asterisk
