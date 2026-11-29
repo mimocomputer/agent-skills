@@ -203,10 +203,47 @@ Mitarbeiter, klingelt es nur bei dessen Geraeten und laeuft dann in die Mailbox 
 „Julian", Geraet „Hermes Agent" bei „Mimo Bot"). Julian hat die Nummer im Portal
 umgehaengt.
 
+**Dritte Falle — fragmentierte UDP-Datagramme (Oracle Cloud), der eigentliche Killer:** Der
+INVITE des Providers ist ~1,6 kB und wird in 1500-Byte-IP-Fragmente zerlegt. Nur das erste
+Fragment traegt den UDP-Header (mit dem Port); die Folgefragmente nicht. Fehlt in der
+**VCN-Sicherheitsliste** eine UDP-Regel (und nur die *stateful*-Verfolgung laesst die kleinen
+OPTIONS durch) oder ist sie auf einen Port beschraenkt, verwirft die Cloud die Folgefragmente →
+Reassemblierung scheitert, Asterisk sieht den INVITE nie, und wir senden dem Provider „ip
+reassembly time exceeded". Beleg: `/proc/net/snmp` `ReasmReqds>0, ReasmOKs=0, ReasmTimeout>0`;
+`sudo tcpdump -i any -n -v 'host <provider>'` zeigt nur `offset 0, flags [+]`, keine `offset >0`.
+Fix (OCI-CLI, ist auf diesem Host konfiguriert):
+`oci network security-list update --security-list-id <id> --ingress-security-rules file://rules.json`
+mit einer UDP-Regel **ohne Port-Beschraenkung** (`protocol=17`, `udp-options` mit
+`source-port-range`/`destination-port-range` = null) fuer den SBC-Pool (92.197.176/177/182.0/24).
+Oracle-Doku: „only the first fragment contains the port information … the fragments after the
+first one are dropped" → beide Ports auf ALL. Am Host zusaetzlich `iptables -I INPUT <vor REJECT>
+-f -j ACCEPT` plus `-p udp --dport 5060` und den RTP-Bereich (10000:20000) erlauben.
+
 Diagnose-Werkzeuge: `sudo asterisk -rx "pjsip show identifies"` / `"pjsip show registrations"` /
 `"core set debug 5"` (danach `core set debug 0`) / `"pjsip set logger on|off"`;
 `sudo asterisk -rx "pjsip send register fo-registration"` erzwingt eine Registrierung, auf die der
 Provider direkt mit einem OPTIONS antwortet.
+
+**Falle „Provider sondiert, aber der INVITE erreicht Asterisk nicht" (Fragmentierung + Cloud-Firewall):**
+Wenn die OPTIONS ankommen und beantwortet werden (Log: `Received SIP request … OPTIONS`), aber im
+Log **kein** `Received SIP request … INVITE` steht, obwohl tcpdump den INVITE am Host zeigt, dann
+wird er zwischen Netzwerkkarte und Socket verworfen — typischerweise weil er **fragmentiert**
+ankommt. Ein INVITE mit SDP ist ~1,6 kB; über eine 1500-Byte-Strecke zerlegt der Sender ihn in
+IP-Fragmente. tcpdump verraet es in der IP-Zeile: `flags [+]` und `length 1500`. Das **erste**
+Fragment traegt den UDP-Header (Port 5060), die **Folgefragmente nicht** — conntrack kann sie
+keinem Flow zuordnen, sie laufen durch bis zur letzten Regel der Cloud-Firewall (bei Oracle eine
+`REJECT`-Regel am Kettenende), die Reassemblierung scheitert und der Socket bekommt nie ein
+vollstaendiges Datagramm. Deshalb kommen OPTIONS (817 B, ein Paket) durch, der INVITE nicht.
+Fix (Regeln **vor** die REJECT-Regel setzen): `iptables -I INPUT <pos> -p udp --dport 5060 -j ACCEPT`,
+ebenso den RTP-Bereich (`--dport 10000:20000`, siehe `rtp.conf`) und **IP-Folgefragmente**
+(`-f -j ACCEPT`, nft: `ip frag-off & 0x1fff != 0 accept`); danach reboot-fest sichern. Beleg fuer
+die Diagnose: `sudo tcpdump -r <pcap> -n -e -v 'udp port 5060' | grep -B1 "INVITE sip"` zeigt
+`flags [+]`. Gegenprobe, dass der Fix greift: nach einem Testanruf steht `Received SIP request …
+INVITE` im Log und der Kanal wird beantwortet.
+
+Fuer den Mitschnitt immer `tcpdump 'host <provider-ip>'` nehmen, **nicht** `'udp port 5060'` —
+Folgefragmente haben keinen UDP-Header und fehlen in einem Port-Filter, sodass die Fragmentierung
+unsichtbar bleibt.
 
 ## 3. Persona, Stimme, Modell
 
