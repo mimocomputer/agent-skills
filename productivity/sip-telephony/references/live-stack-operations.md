@@ -111,6 +111,25 @@ braucht keinen API-Key. Verifiziert 28./29.11.2026: Anruf angenommen, Ansage ges
 (CDR `disposition=ANSWERED`, 7 s billsec bei 7,8 s Prompt), Tor-Fall ohne Anruf, `--dry-run`
 mit echter Sprachdatei.
 
+## 2b. Gemessene Piper-Stimmen (aarch64, 2 vCPU; Nov 2026)
+
+Gleicher Satz („Hallo, hier ist Hermes. Was ist die Hauptstadt von Portugal?“):
+
+| Stimme | Kaltstart | Synthese | Audio | RTF |
+|---|---|---|---|---|
+| `de_DE-thorsten-medium` (Referenz) | 1,8 s | 0,39 s | 3,8 s | 0,10 |
+| `de_DE-azruk-medium` (Dennis, Live) | 2,7 s | 0,43 s | 4,0 s | 0,11 |
+| `de_DE-magier2-medium` (Dennis, IVR) | 2,7 s | 0,43 s | 4,0 s | 0,11 |
+
+Die Latenz haengt an der Groessenklasse (`-medium`/`-low`/`-x_low`), nicht am Sprecher: Dennis'
+selbst trainierte `-medium`-Stimmen liegen im selben Bereich wie `thorsten-medium` (etwas hoehere
+Kaltstartzeit, Synthese praktisch gleich). Messskript: `$HERMES_HOME/scripts/measure_piper.py <modell.onnx> …`.
+
+**Wichtig:** Das TelephonyHermes-Repo legt die Stimmen per **Git-LFS** ab (`.gitattributes`:
+`voices/*.onnx filter=lfs`). Ein frischer Klon enthaelt nur 133-Byte-Pointer, und
+`PiperVoice.load()` scheitert mit `INVALID_PROTOBUF: Protobuf parsing failed`. Erst `git lfs pull`
+(bzw. `git lfs install`) holt die echten ~63 MB pro Modell.
+
 ## 3. Persona, Stimme, Modell
 
 `$HERMES_HOME/rt-bridge.env`:

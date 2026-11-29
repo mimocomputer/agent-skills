@@ -28,9 +28,9 @@ wideband/module facts and the silent-feeder VAD trap; things worth adopting from
 accessibility-first portal, Piper prompts and faster-whisper as an offline fallback. His audit
 and backlog live in that repo's `docs/review-findings.md` and `docs/roadmap.md`.
 
-**Contribution rule (Julian, Nov 2026):** while our PR is unmerged, commit repo or roadmap
-changes onto the **existing PR branch** (PR #1, branch `feat/packaging-and-blockers`) and push
-there — do **not** open a new PR per change.
+**Contribution rule (Julian, Nov 2026):** our PR #1 (branch `feat/packaging-and-blockers`)
+was **merged 2026-11-29**. For further repo or roadmap changes, open a **new branch and PR** —
+do not reuse the merged branch.
 
 ## When to Use
 
