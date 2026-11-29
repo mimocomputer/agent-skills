@@ -189,6 +189,46 @@ zum Idle-Timeout und Warten auf Backend-Arbeit, solange Inferenz laeuft.
 - Wiederverwendbarer Spike: `scripts/gpt_live_webrtc_spike.py <frage.wav> <antwort.wav>`
   (aiortc + httpx; Setup- und Aufrufhinweise im Kopf der Datei).
 
+## Weg A gebaut: GPT-Live-Bruecke (AudioSocket <-> WebRTC), gemessen Nov 2026
+
+- `$HERMES_HOME/scripts/gpt_live_bridge.py` — dieselbe Kanalseite wie `realtime_bridge.py`
+  (AudioSocket slin16, TCP, **Port 9093**), OpenAI-Seite per WebRTC (aiortc). Importiert
+  `Bridge`/`AudioSocketBridge` aus `realtime_bridge.py` wieder; Kanal->KI ist eine
+  aiortc-`MediaStreamTrack`, die aus `in_queue` zieht und Stille fuellt (ersetzt den Feeder —
+  WebRTC-Tracks muessen lueckenlos liefern), KI->Kanal ein `av.AudioResampler` (48k->16k).
+- Laufzeit-Venv: `$HERMES_HOME/tools/gpt-live-venv` (aiortc, httpx, numpy, soxr, websockets).
+- Dienst `hermes-live-bridge.service` (systemd user, **disabled** — stoert den Realtime-Stack
+  auf 9092 nicht). Dialplan fuer diesen Weg: `Dial(AudioSocket/127.0.0.1:9093/${UUID()}/c(slin16),…)`.
+- Konfiguration: `$HERMES_HOME/live-bridge.env`
+  (`HERMES_LIVE_MODEL`/`_BACKEND`/`_INSTRUCTIONS`/`_GREETING`/`_MAX_CALL`).
+- **Begruessung:** GPT-Live spricht zuerst nur, wenn eine `developer`-Nachricht in `session.input`
+  steht (`{"type":"message","role":"developer","content":[{"type":"input_text","text":…}]}`).
+  `response.create` traegt **keine** instructions (nur `type`/`event_id`) und braucht
+  Responses-Delegation. Danach Eingangsaudio (inkl. Stille) weiterlaufen lassen.
+- **Delegation:** `delegation.type=responses` mit einem Backend-Modell (z. B. `gpt-5.6-luna`)
+  gibt Web-Suche/Backend-Arbeit im Hintergrund, waehrend das Gespraech weiterlaeuft.
+- Test ohne Telefonat: `scripts/as_peer_test.py <port> <frage.wav> <antwort.wav> <sekunden>`
+  (synthetischer AudioSocket-Peer, 4 s Stille vorweg fuer die Begruessung) und
+  `scripts/run_live_bridge_test.sh`.
+- Gemessen (aarch64): Session-Anlage 0,3–0,8 s; erste Antwort 0,57 s nach Verbindung;
+  Round-trip belegt (Piper-Frage „Was ist die Hauptstadt von Portugal?“ -> Anrufer-Transkript
+  korrekt -> Agent „Hallo, hier ist Hermes. Worum geht es? Lissabon.“, per STT gegengeprueft).
+- **Client-Events der Live-API** (per Fehlermeldung ermittelt): `session.start`, `session.update`,
+  `session.input_audio.append/mute/unmute`, `session.output_audio.fixture.play`, `transport.dtmf.send`,
+  `session.instructions.append`, `session.thinking.append`, `session.commentary.append`,
+  `decision.create`, `decision.item.create/delete`, `response.item.create`, `response.create`,
+  `session.close`.
+
+## Weg B (festgehalten, NICHT gebaut): Asterisk als TLS/SRTP/Opus-Bruecke zu OpenAIs SIP
+
+Falls OpenAI den Anrufschenkel selbst halten soll (eingehend/ausgehend ueber SIP): Asterisk
+zwischen Fonial (UDP/G.711) und OpenAI (`sips:…:5061`, Opus+SRTP). Auf unserem Asterisk
+verifiziert vorhanden: `res_srtp`, `codec_opus_open_source`, `res_format_attr_opus`, Transport
+`transport-tls` auf 0.0.0.0:5061 (nur selbstsigniertes `probe.crt`). Vorbedingungen: gueltiges
+Zertifikat + oeffentlicher Hostname, OpenAI-SIP-Trunk/Webhook (`live.transport.incoming` +
+`accept`), Interop-Test des TLS/SRTP-Handschlags gegen `sip-eu.api.openai.com:5061`. Aufwand
+groesser als Weg A; Nutzen: kein eigener WebRTC-Code, PBX-Features, OpenAI besitzt den Call-Leg.
+
 ## Lokale Stimme (Piper) — gemessen und integriert
 
 Piper ist die kostenlose, offline Alternative zur Ansage-Stimme. Hermes hat dafuer einen
