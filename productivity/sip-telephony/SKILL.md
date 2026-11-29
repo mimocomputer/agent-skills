@@ -16,6 +16,18 @@ metadata:
 
 Class of task: the user already owns a phone number reachable over SIP (a cloud PBX user, an IP phone account, a SIP trunk) and wants the agent to speak on calls, answer calls, or both — without buying a second number.
 
+## Parallel deployment: dhtstudios/TelephonyHermes
+
+Dennis (dht-studios.com) runs a second home phone system and has given Julian contributor
+access (`dhtstudios/TelephonyHermes`, private). Know the architectural split before proposing
+anything: his stack is **turn-based** (FastAGI — record the whole utterance, then faster-whisper
+STT -> Claude via a Claude-Code OAuth token -> Piper TTS file -> playback, plus the Flask
+"Telefonikum" portal), while **ours here** is full-duplex (AudioSocket `c(slin16)` 16 kHz ->
+OpenAI Realtime over WebSocket). Things worth contributing his way are our measured AudioSocket
+wideband/module facts and the silent-feeder VAD trap; things worth adopting from him are the
+accessibility-first portal, Piper prompts and faster-whisper as an offline fallback. His audit
+and backlog live in that repo's `docs/review-findings.md` and `docs/roadmap.md`.
+
 ## When to Use
 
 - The user offers SIP credentials (user, password, server, proxy) or a trunk and asks whether the agent can call with it.
