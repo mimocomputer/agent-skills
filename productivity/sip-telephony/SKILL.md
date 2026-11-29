@@ -28,6 +28,10 @@ wideband/module facts and the silent-feeder VAD trap; things worth adopting from
 accessibility-first portal, Piper prompts and faster-whisper as an offline fallback. His audit
 and backlog live in that repo's `docs/review-findings.md` and `docs/roadmap.md`.
 
+**Contribution rule (Julian, Nov 2026):** while our PR is unmerged, commit repo or roadmap
+changes onto the **existing PR branch** (PR #1, branch `feat/packaging-and-blockers`) and push
+there — do **not** open a new PR per change.
+
 ## When to Use
 
 - The user offers SIP credentials (user, password, server, proxy) or a trunk and asks whether the agent can call with it.

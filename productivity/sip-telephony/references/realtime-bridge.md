@@ -153,8 +153,69 @@ application Dial Local/s@<ctx>` — der Kontext muss etwas abspielen, sonst komm
 Byte-Order-Kontrolle: Nutzlast als big endian interpretieren und die 1-kHz-/Sprachprobe
 mit Batch-STT verifizieren (little endian ⇒ Rauschen).
 
-## Kosten (Okt 2026, nachgeprueft)
+## Kosten (Nov 2026, nachgeprueft)
 
 gpt-realtime-2.1: $32/1M Audio-Input, $64/1M Audio-Output → grob $0.02/min Zuhoeren,
-$0.08/min Sprechen; mini-Variante $10/$20 (≈ $0.016/min). Audio-Token: 1 Token ≈ 100 ms
+$0.08/min Sprechen; mini-Variante $10/$20 (≈ $0.03/min voll). Audio-Token: 1 Token ≈ 100 ms
 Eingang, ≈ 50 ms Ausgang.
+
+gpt-live-1 / gpt-live-1.1 (getrennt vom Realtime-Pfad): **$0.05/min aktiv, $0.02/min standby**,
+sekundengenau; Backend-Modell/-Werkzeuge werden separat nach Tokens abgerechnet. Bei
+WebRTC-Sessions kommen beim Anlegen 15 s Voice-Dauer als Initialisierung auf die Rechnung
+(werden auf die Laufzeit angerechnet, nicht extra). Aktive Zeit umfasst Sprechen, Stille bis
+zum Idle-Timeout und Warten auf Backend-Arbeit, solange Inferenz laeuft.
+
+## GPT-Live: Transport und Erreichbarkeit (gemessen Nov 2026)
+
+- `gpt-live-1` und `gpt-live-1.1` sind im Modellkatalog dieses Projekts vorhanden.
+- **Kein reiner WebSocket-Transport:** `wss://api.openai.com/v1/live?model=gpt-live-1` wird
+  mit `400` abgelehnt; `POST /v1/live/sessions` mit `transport.type=websocket` ebenfalls
+  ("Only the webrtc transport is supported."). Anders als die Realtime-API laesst sich
+  GPT-Live also **nicht** wie die bestehende Bruecke ueber einen einfachen WS-Client fahren.
+- **Transporte:** `webrtc` (verlangt ein SDP-Offer) und `sip` (verlangt E.164-Ziel). Der
+  SIP-Transport wird fuer dieses Projekt inzwischen akzeptiert (frueher: "webrtc only"),
+  scheitert aber weiter am Anbieter (kein TLS/SRTP).
+- **WebRTC funktioniert von einem normalen Server aus (gemessen, aiortc, aarch64):**
+  RTCPeerConnection mit STUN, DataChannel `oai-events`, ein Audio-Track mit der Frage;
+  `POST /v1/live/sessions` mit `{session:{model,instructions}, transport:{type:webrtc,sdp}}`
+  → `201`, Antwort-SDP liegt unter `transport.sdp` (Session-ID unter `session.id`). Danach
+  `session.started` auf dem DataChannel, Verbindung `connected`. Audio rein →
+  `session.input_transcript.delta`, Audio/Antwort → `session.output_transcript.delta`.
+  Round-trip belegt: Piper-WAV ("Was ist die Hauptstadt von Portugal?") → GPT-Live-1.1 →
+  gesprochenes "Lissabon." als eingehende Audio-Spur mitgeschnitten, per STT gegengeprueft.
+  Nur ausgehende Verbindungen, keine Firewall-Aenderung. Achtung: die Realtime-Events
+  `conversation.item.create`/`response.create` gelten hier **nicht** (Fehler) — GPT-Live
+  faehrt den Dialog selbst bzw. ueber `delegation`.
+- Wiederverwendbarer Spike: `scripts/gpt_live_webrtc_spike.py <frage.wav> <antwort.wav>`
+  (aiortc + httpx; Setup- und Aufrufhinweise im Kopf der Datei).
+
+## Lokale Stimme (Piper) — gemessen und integriert
+
+Piper ist die kostenlose, offline Alternative zur Ansage-Stimme. Hermes hat dafuer einen
+**nativen Provider**: `tts.provider: piper` (Config-Block `tts.piper`: `voice`, `voices_dir`,
+`use_cuda`, plus `length_scale`/`noise_scale`/...). Nachinstallieren per
+`hermes tools post-setup piper` (bzw. `pm.sync_venv(["piper"])`). Stimmen laedt der Provider
+selbst nach `<HERMES_HOME>/cache/piper-voices/`; manuell via
+`python -m piper.download_voices de_DE-thorsten-medium --download-dir <dir>`.
+
+Gemessen (aarch64, 2 vCPU, Satz ≈ 3,4 s Audio):
+
+| Stimme | Kaltes Laden | Synthese | Audio | Realtime-Faktor |
+|---|---|---|---|---|
+| de_DE-thorsten-medium | ~1,8 s | 0,38 s | 3,38 s | 0,11 |
+| de_DE-thorsten-low | ~2,4 s | 0,31 s | 3,71 s | 0,08 |
+| de_DE-eva_k-x_low | ~2,4 s | 0,27 s | 4,59 s | 0,06 |
+
+→ Synthese ~0,3 s, also so schnell wie ElevenLabs (0,19–0,28 s TTFB) und **kostenlos**.
+Fuer Ansagen (vorgerenderte Datei) ist die Latenz ohnehin irrelevant → Piper ist dort der
+klare Gewinn. Als alleinige Gespraechsstimme reicht es nicht (nur TTS-Stufe einer Kaskade,
+~1,5–3 s/Turn).
+
+**Falle beim Einbau in ein Shell-Skript:** Das bare `python3-hermes` liest die aktive
+Generation ueber `PYTHONPATH`; ein frisch nachinstallierter Piper-Extra liegt erst in einer
+*neuen* Generation, die noch nicht aktiv ist (das laufende Gateway zeigt weiter auf die
+alte). Robust fuer Skripte: `python3-hermes -m pip install --user piper-tts==1.8.0` in den
+User-Site — die liegt bei bare-Aufruf auf `sys.path`, unabhaengig von der Generation.
+Das Ansage-Skript `~/.hermes/scripts/hermes_alert.sh` hat jetzt `--tts piper|elevenlabs`
+(Standard piper) und `--piper-voice <pfad>`; das WAV wird von `voice_call.py` wie gehabt per
+ffmpeg zu `.sln16`/`.ulaw` konvertiert.

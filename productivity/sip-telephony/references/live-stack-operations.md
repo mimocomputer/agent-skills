@@ -88,7 +88,11 @@ Die Rufnummernanzeige ist auf diesem Weg korrekt (gemessen: `From:
 Berichtigt 28.11.2026: `[converse]` schrieb ins Leere — siehe Fallen unten.
 
 Fuer Alerts aus Cronjobs gibt es den Einzeiler `$HERMES_HOME/scripts/hermes_alert.sh`:
-Text -> ElevenLabs-Sprachdatei -> Anruf (Kontext `announce`), alles ohne Realtime-Session.
+Text -> Sprachdatei -> Anruf (Kontext `announce`), alles ohne Realtime-Session. Standard ist
+inzwischen **Piper lokal** (`--tts piper`, kostenlos/offline); `--tts elevenlabs` nutzt den
+frueheren Weg (Rueckfall), `--piper-voice <pfad>` waehlt die Piper-Stimme (Standard
+`$HERMES_HOME/cache/piper-voices/de_DE-thorsten-medium.onnx`). Zahlen und Details:
+`references/realtime-bridge.md`, Abschnitt „Lokale Stimme (Piper)“.
 
 ```bash
 $HERMES_HOME/scripts/hermes_alert.sh "Server-Alarm: Speicher fast voll." handy
@@ -100,9 +104,10 @@ $HERMES_HOME/scripts/hermes_alert.sh --if-cmd "systemctl is-active foo" "foo ist
 Optionen: `--record` (Antwort + Transkript), `--dry-run` (nur Sprachdatei), `--quiet`,
 `--voice ID`, `--name NAME`, `--if-cmd "CMD"` (Tor: nur bei Exitcode 0 wird gewaehlt —
 sonst Exit 0 ohne Anruf), `--force`. Die Sperre gegen Parallelandrufe ist eingebaut.
-Sprachdatei kommt aus `ELEVENLABS_API_KEY` in `$HERMES_HOME/.env`; Standardstimme ist
-ElevenLabs „Adam“ (`pNInz6obpgDQGcFmaJgB`, Modell `eleven_multilingual_v2`) — dieselben
-Vorgaben wie `text_to_speech`. Verifiziert 28.11.2026: Anruf angenommen, Ansage gespielt
+Sprachdatei kommt bei `--tts elevenlabs` aus `ELEVENLABS_API_KEY` in `$HERMES_HOME/.env`;
+Standardstimme ist ElevenLabs „Adam“ (`pNInz6obpgDQGcFmaJgB`, Modell
+`eleven_multilingual_v2`) — dieselben Vorgaben wie `text_to_speech`. Der Piper-Standardweg
+braucht keinen API-Key. Verifiziert 28./29.11.2026: Anruf angenommen, Ansage gespielt
 (CDR `disposition=ANSWERED`, 7 s billsec bei 7,8 s Prompt), Tor-Fall ohne Anruf, `--dry-run`
 mit echter Sprachdatei.
 
