@@ -186,19 +186,22 @@ Gemessen: Der Provider sondiert unseren registrierten Kontakt mit **OPTIONS** (a
 `res_pjsip/pjsip_distributor.c: Request 'OPTIONS' … No matching endpoint found`). Nach einigen
 404ern stellt der Provider das Sondieren ein; trotz korrekter Registrierung kam **kein INVITE** an.
 
-Naheliegend und **falsch** waere, das mit einem `identify`-Abschnitt „behoben" zu nennen. Mit
-`sudo asterisk -rx "core set debug 5"` sieht man, dass die IP-Zuordnung sehr wohl greift
-(`res_pjsip_endpoint_identifier_ip.c: … matched to endpoint <ep>`), Asterisk aber **trotzdem** 404
-antwortet — reproduziert mit einem frischen Minimal-Endpunkt, unabhaengig von `identify_by=ip`,
-`match` als reine IP oder `/32`, AOR-Name = Request-URI-User und AOR-Kontakt. Der Grund in
-Asterisk 22.5.2 (Debian) blieb offen. Kein `identify` als Loesung verkaufen, solange ein OPTIONS
-nicht tatsaechlich mit 200 beantwortet wird.
+**Geloest (29.11.2026) — es war weder die Zuordnung noch der Domain-Teil:** Asterisk behandelt ein
+OPTIONS wie einen INVITE und sucht dazu eine **Extension mit dem Namen des Request-URI-Users** im
+Kontext des Endpunkts. Der Provider adressiert `sip:<SIP-Benutzer>@<unsere-IP>`, unser Kontext
+hatte nur `_X.` (nur Ziffern) → kein Treffer → **404**. Mit `core set debug 5` sieht man, dass die
+IP-Zuordnung sehr wohl greift (`matched to endpoint <ep>`) — die 404 kommt trotzdem, weil keine
+Extension passt. Fix: im Kontext `[from-fonial]` `exten => <SIP_USER>,1,Goto(inbound,1)` plus die
+Durchwahl-Form `_X.`; der Ablauf liegt unter `exten => inbound,1,…`. Lokal belegt:
+`sipsak -vv -s sip:<SIP_USER>@127.0.0.1:5060` → vorher 404, nachher **200 OK** (unbekannter User
+weiterhin 404). Der Provider (FreeSWITCH) wertet ein 404 als „Geraet offline", stellt das Sondieren
+ein und schaltet Anrufe in seine Mailbox.
 
-Naechste Pruefstelle ist deshalb die **Provider-/Portal-Seite**: ob die eingehende Weiterleitung
-der Nummer auf unser Geraet zeigt. In einem Cloud-PBX klingelt ein Anruf die Geraete des der
-Nummer **zugewiesenen Mitarbeiters** — haengt unser IP-Endgeraet unter einem *anderen*
-Mitarbeiter, klingelt es nur bei dessen Geraeten und laeuft dann in die Mailbox. (Portal-Befund:
-Nummer bei „Julian", Geraet „Hermes Agent" bei „Mimo Bot" → Verdacht, nicht gemessen.)
+**Zusaetzlich noetig (beides muss stimmen):** die **Portal-Zuordnung**. Ein Anruf klingelt die
+Geraete des der Nummer *zugewiesenen Mitarbeiters*; hing unser IP-Endgeraet unter einem *anderen*
+Mitarbeiter, klingelt es nur bei dessen Geraeten und laeuft dann in die Mailbox (Befund: Nummer bei
+„Julian", Geraet „Hermes Agent" bei „Mimo Bot"). Julian hat die Nummer im Portal
+umgehaengt.
 
 Diagnose-Werkzeuge: `sudo asterisk -rx "pjsip show identifies"` / `"pjsip show registrations"` /
 `"core set debug 5"` (danach `core set debug 0`) / `"pjsip set logger on|off"`;
