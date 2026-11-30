@@ -130,6 +130,22 @@ Kaltstartzeit, Synthese praktisch gleich). Messskript: `$HERMES_HOME/scripts/mea
 `PiperVoice.load()` scheitert mit `INVALID_PROTOBUF: Protobuf parsing failed`. Erst `git lfs pull`
 (bzw. `git lfs install`) holt die echten ~63 MB pro Modell.
 
+## 2d. PIN rotieren (haeufige Frage)
+
+**Die massgebliche PIN steht in astdb (`inbound/pin`), nicht in `~/.hermes/inbound.env`.** Der
+Dialplan liest sie bei **jedem Anruf** per `${DB(inbound/pin)}`; die env-Datei ist nur die Ablage
+fuer den Menschen. Wer nur `inbound.env` aendert, aendert nichts — die alte PIN funktioniert weiter,
+und ein Dienst-Neustart hilft auch nicht (die Live-Bruecke hat mit der PIN nichts zu tun).
+
+```bash
+setup_inbound_pin.sh --rotate      # neue Zufalls-PIN (schreibt env UND astdb)
+setup_inbound_pin.sh --set 123456  # eigene 6-stellige PIN
+setup_inbound_pin.sh --show        # aktuelle PIN anzeigen
+```
+
+Kein Neustart noetig. Gegenprobe: `sudo asterisk -rx "database show inbound"` zeigt
+`/inbound/pin` (Wert im Klartext — danach ggf. rotieren).
+
 ## 2c. Eingehende Anrufe (Empfang) — seit 29.11.2026
 
 Eingehende Anrufe auf unsere Nummer landen im Kontext `[from-fonial]` (im Endpunkt
