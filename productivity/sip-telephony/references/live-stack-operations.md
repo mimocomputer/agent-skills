@@ -169,6 +169,37 @@ Gemessene Fallen:
 5. **Mail-Werkzeuge erlauben**, sonst kann der Agent nicht um Erlaubnis bitten. Default-Deny fuer
    unbekannte Werkzeuge ist beabsichtigt.
 6. **Luecken schliessen:** `unlink`, `shred`, `rename` sowie `find … -delete/-exec` mit sperren.
+7. **`2>/dev/null` ist kein Schreiben** — vor der Umlenkungspruefung wegstreichen, sonst werden
+   harmlose Lese-Befehle geblockt. `tool_search`/`tool_describe` sind nur lesend und gehoeren in die
+   Erlaubnisliste.
+
+### Bestaetigung ohne Sprachmodell (approval_service.py)
+
+Der Gate-Hook legt jede blockierte Aktion als `~/.hermes/approvals/pending/<id>.json` ab (mit
+vollstaendigen Argumenten, gekappt bei 200 kB). Der Dienst `hermes-approval.service`
+(`scripts/approval_service.py`, Dauerschleife, 30-s-Takt, **kein LLM**):
+
+1. verschickt die Anfrage per Mail an Julian (Kennung, genauer Befehl, `OK <id>` / `NEIN <id>`),
+   Datei wandert nach `announced/`;
+2. liest Julians Antworten aus dem AgentMail-Postfach (Absender muss passen) und gleicht die
+   Kennung ab;
+3. fuehrt bei `OK` den Befehl aus (`bash -lc`, 300 s) bzw. schreibt die Datei, legt das Ergebnis
+   nach `done/<id>.json` und meldet es ueber den eingestellten Kanal.
+
+Anfragen verfallen nach 24 h. Nicht ausfuehrbare Werkzeuge (z. B. `patch`) werden nur gemeldet.
+
+### Nachrichten und Kanal
+
+- Hinterlassene Nachrichten gehen als **Audio** raus, nicht als Transkript:
+  `hermes-vm-deliver.path` beobachtet `/var/lib/hermes-call/inbox`, `scripts/vm_deliver.py` wandelt
+  nach MP3 und verschickt (danach `processed/`).
+- Kanal umschaltbar per `HERMES_LIVE_NOTIFY=mail|chat` in `live-bridge.env`; `scripts/notify.py`
+  kapselt beides: Mail ueber die AgentMail-API (Anhaenge als Base64), Chat ueber
+  `hermes send --to matrix` (kein LLM, Anhang als `MEDIA:<pfad>`).
+- Mailbox-Ansage: nach `*` erst `inbound_vm` („nach dem Signalton"), dann `inbound_beep`
+  (1 kHz, per ffmpeg erzeugt), dann `Record`. Ohne den Ton hoert der Anrufer nichts und legt auf.
+- Ansagen-Stimme: `de_DE-audio_book-medium` (HF `domoskanonos/piper-tts-models-de`), per
+  `scripts/gen_inbound_prompts.py` (VOICE oben) einspielen.
 
 Bausteine:
 
