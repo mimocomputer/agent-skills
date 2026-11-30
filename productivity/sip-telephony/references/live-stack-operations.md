@@ -196,8 +196,22 @@ Anfragen verfallen nach 24 h. Nicht ausfuehrbare Werkzeuge (z. B. `patch`) werde
 - Kanal umschaltbar per `HERMES_LIVE_NOTIFY=mail|chat` in `live-bridge.env`; `scripts/notify.py`
   kapselt beides: Mail ueber die AgentMail-API (Anhaenge als Base64), Chat ueber
   `hermes send --to matrix` (kein LLM, Anhang als `MEDIA:<pfad>`).
-- Mailbox-Ansage: nach `*` erst `inbound_vm` („nach dem Signalton"), dann `inbound_beep`
-  (1 kHz, per ffmpeg erzeugt), dann `Record`. Ohne den Ton hoert der Anrufer nichts und legt auf.
+- Mailbox-Ansage: nach `*` erst `inbound_vm` („nach dem Signalton"), dann `Record`. **Kein eigener
+  Signalton** — `Record()` piept selbst; ein zusaetzlicher Ton ergibt zwei Toene.
+- **Anrufer-ID kommt nicht aus `CALLERID(num)`.** Der Provider liefert die Nummer im
+  `From`-Header (`From: "+49…" <sip:+49…@sip.plusnet.de>`, dazu `Remote-Party-ID`), aber
+  `CALLERID(num)` trug die **angerufene** Nummer. Im Dialplan daher aus dem Header parsen:
+  `Set(FROMHDR=${PJSIP_HEADER(read,From)})` → `CUT(…,<,2)` → `CUT(…,>,1)` → `CUT(…,:,2)` →
+  `CUT(…,@,1)` → `Set(CALLERID(num)=…)`.
+- **Wartezeit nach `*`:** der `Read` wartet auf `#` oder den Zwischenziffer-Timeout. Mit
+  `TIMEOUT(digit)=6` dauerte es ~10 s bis zur Aufnahme-Aufforderung; mit `TIMEOUT(digit)=2`
+  loest eine allein gedrueckte `*` in ~2 s aus.
+- **Zwei Verarbeitungsketten am Aufnahmeordner sind eine zu viel:** `hermes-inbound-vm.timer`
+  (`scripts/inbound_vm.py`) transkribierte und mailte — Julians Vorgabe ist aber **Audio**, nicht
+  Transkript. Dieser Timer ist abgeschaltet; zustaendig ist allein `hermes-vm-deliver.path`.
+- **Path-Unit-Falle:** `hermes-vm-deliver.service` lief in `start-limit-hit`, weil die MP3 im
+  ueberwachten Ordner entstand und den Trigger erneut ausloeste. MP3 gleich nach `processed/`
+  schreiben und `StartLimitIntervalSec=0` setzen.
 - Ansagen-Stimme: `de_DE-audio_book-medium` (HF `domoskanonos/piper-tts-models-de`), per
   `scripts/gen_inbound_prompts.py` (VOICE oben) einspielen.
 
