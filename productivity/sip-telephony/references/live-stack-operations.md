@@ -203,9 +203,15 @@ Anfragen verfallen nach 24 h. Nicht ausfuehrbare Werkzeuge (z. B. `patch`) werde
   `CALLERID(num)` trug die **angerufene** Nummer. Im Dialplan daher aus dem Header parsen:
   `Set(FROMHDR=${PJSIP_HEADER(read,From)})` → `CUT(…,<,2)` → `CUT(…,>,1)` → `CUT(…,:,2)` →
   `CUT(…,@,1)` → `Set(CALLERID(num)=…)`.
-- **Wartezeit nach `*`:** der `Read` wartet auf `#` oder den Zwischenziffer-Timeout. Mit
-  `TIMEOUT(digit)=6` dauerte es ~10 s bis zur Aufnahme-Aufforderung; mit `TIMEOUT(digit)=2`
-  loest eine allein gedrueckte `*` in ~2 s aus.
+- **Wartezeit nach `*`:** `TIMEOUT(digit)` steuert den `Read` **nicht** — der Read laeuft voll in
+  seinen eigenen Timeout (gemessen: `Read(PIN,…,6,,1,10)` blieb nach einer allein gedrueckten `*`
+  ~12 s stehen). Loesung: **erste Ziffer separat lesen** —
+  `Read(FIRST,custom/inbound_pin,1,,1,8)` → `GotoIf($["${FIRST}"="*"]?menu)` → sonst
+  `Read(REST,,5,,1,8)` → `Set(PIN=${FIRST}${REST})`. Danach löst `*` in ~2 s aus (gemessen t+5
+  bis Playback statt t+14), und die richtige PIN erreicht weiter den Agenten.
+- **Path-Trigger verpasst Aufnahmen:** eine Aufnahme, die noch <2 s alt ist, wird uebersprungen —
+  und wenn danach keine Aenderung mehr im Ordner passiert, feuert der Path-Unit nie wieder. Daher
+  zusaetzlich ein **Timer** (`hermes-vm-deliver.timer`, jede Minute) als Sammellauf.
 - **Zwei Verarbeitungsketten am Aufnahmeordner sind eine zu viel:** `hermes-inbound-vm.timer`
   (`scripts/inbound_vm.py`) transkribierte und mailte — Julians Vorgabe ist aber **Audio**, nicht
   Transkript. Dieser Timer ist abgeschaltet; zustaendig ist allein `hermes-vm-deliver.path`.
