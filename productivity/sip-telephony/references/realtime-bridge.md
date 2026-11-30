@@ -234,6 +234,11 @@ zum Idle-Timeout und Warten auf Backend-Arbeit, solange Inferenz laeuft.
   Systemstatus/Dateien/aktuellem Wissen, kuendige es an"). Ohne den Satz antwortet es aus dem Stand.
   Werkzeugumfang des Unterprozesses: `HERMES_LIVE_QUERY_TOOLSETS` (Default `web,search,session_search`;
   **ohne** `terminal`/`file`/`memory`, weil Anruferaudio nicht vertrauenswuerdig ist).
+- **Stimme der Sprachschicht:** `audio.output.voice` in der Live-Session (`session.audio =
+  {"output": {"voice": …}}`). Schaltbar per `HERMES_LIVE_VOICE` / `--voice`. Deutsche Stimmen:
+  `flitz` (maennlich), `juni`, `nuri` (weiblich). Weitere (englisch): `marin`, `cedar`, `pearl`,
+  `quartz`, `ripple`, `halo`, `vesper`, `willow`, `stone`, `gleam`, `meridian`, `beacon`, `delta`,
+  `cinder`, `bossa`, `tempo`, `calandria`, `compas`, `hornero`, `luciernaga`, `destello`.
 - **Backend-Geschwindigkeit:** `delegation.responses.reasoning.effort` (z. B. `minimal`) und
   `delegation.responses.service_tier: "priority"` (= OpenAIs **Fast mode**, teurer). Beides ueber
   `HERMES_LIVE_REASONING` / `HERMES_LIVE_SERVICE_TIER` steuerbar; leer = Standard.
