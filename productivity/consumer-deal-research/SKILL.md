@@ -53,6 +53,8 @@ Find the cheapest all-in offer for a consumer product or subscription across sho
 - **Portals disagree on the same tariff's included volume.** Report the discrepancy rather than silently picking one.
 - **An unknown product URL that redirects to a brand index showing "0 products" is absence evidence**, not a broken page — record it as a check, do not retry the URL.
 - **Do not stop at the first portal.** A model present on one aggregator and absent on two others is a real signal; a model present everywhere still needs its cheapest total compared across all of them.
+- **A regional SKU is a different product, not a cheaper copy.** A China-market phone ships without Google services (hence no Play Store and no preinstalled screen reader), usually without eSIM, with warranty only in its country of purchase, and with the hardest bootloader to unlock. Evaluate and label it as a different item instead of ranking it against the domestic model — see `references/android-device-variants-and-roms.md`.
+- **Platform facts are volatile — read the source, do not assert from memory.** A ROM's device list, a brand's current unlock policy, and which variant has eSIM change between model years; check the project's own device wiki and the vendor's policy page before stating them. A confident wrong fact here costs the user real money.
 
 ## Verification
 
@@ -65,3 +67,4 @@ Find the cheapest all-in offer for a consumer product or subscription across sho
 ## References
 
 - `references/german-mobile-contracts.md` — German mobile-contract market: network/brand map incl. discount brands (D1/D2/o2), speed caps per provider, how to find a deal's expiry, a SIM-only (ohne Handy) tariff cheatsheet, which portal carries which models, and the parseable row format of the simdealz offer listing.
+- `references/android-device-variants-and-roms.md` — when a phone purchase turns on the variant or on de-Googling: China-SKU vs global/EEA differences, bootloader-unlock policy per brand, GrapheneOS/LineageOS//e/OS device support, why custom ROMs hurt vendor audio/camera, and what the EU RED cybersecurity rules do and do not require.
