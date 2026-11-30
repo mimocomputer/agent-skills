@@ -211,14 +211,30 @@ Der Gate-Hook legt jede blockierte Aktion als `~/.hermes/approvals/pending/<id>.
 vollstaendigen Argumenten, gekappt bei 200 kB). Der Dienst `hermes-approval.service`
 (`scripts/approval_service.py`, Dauerschleife, 30-s-Takt, **kein LLM**):
 
-1. verschickt die Anfrage per Mail an Julian (Kennung, genauer Befehl, `OK <id>` / `NEIN <id>`),
-   Datei wandert nach `announced/`;
+1. verschickt die Anfrage per Mail an Julian (Kennung, genauer Befehl, **Anrufer-Nummer**,
+   `OK <id>` / `NEIN <id>`), Datei wandert nach `announced/`;
 2. liest Julians Antworten aus dem AgentMail-Postfach (Absender muss passen) und gleicht die
    Kennung ab;
 3. fuehrt bei `OK` den Befehl aus (`bash -lc`, 300 s) bzw. schreibt die Datei, legt das Ergebnis
    nach `done/<id>.json` und meldet es ueber den eingestellten Kanal.
 
 Anfragen verfallen nach 24 h. Nicht ausfuehrbare Werkzeuge (z. B. `patch`) werden nur gemeldet.
+
+**Anrufer-Nummer in der Mail (Julians Vorgabe).** Die Kette ist vierstufig, weil die
+Hook-Umgebung bereinigt wird und die Bruecke die Nummer nicht selbst kennt:
+
+1. **Dialplan** (`[from-fonial]`, Agenten-Zweig): UUID vorab ziehen und die Nummer darunter
+   ablegen — `Set(AS_UUID=${UUID()})` + `Set(FILE(/var/lib/hermes-call/calls/${AS_UUID})=${CID})`,
+   dann erst `Dial(AudioSocket/.../${AS_UUID}/c(slin16))`.
+2. **Bruecke** (`realtime_bridge.py`): merkt sich das UUID aus der ersten AudioSocket-Nachricht
+   (`self.as_uuid`), liest ueber `caller_for(uuid)` die Nummer und schreibt sie fuer die Dauer der
+   Frage nach `/tmp/hermes_call_caller` (neben `/tmp/hermes_call_gate`).
+3. **Gate-Hook** (`hooks/gate_mutating.py`): liest die Datei und legt sie als `caller` in die
+   Freigabe-Anfrage.
+4. **Freigabe-Dienst**: Mailzeile `Anrufer-Nummer: <Nr>`; fehlt sie, steht dort `unbekannt`.
+
+Das Spool-Verzeichnis legt `gen_configs.py` als `asterisk:asterisk 0777` an. Ausgehende
+Testanrufe ueber `[ai]`/`[ai-out]` fuellen es nicht — dort steht in der Mail `unbekannt`.
 
 ### Nachrichten und Kanal
 
