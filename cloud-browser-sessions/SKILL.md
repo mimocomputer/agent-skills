@@ -89,6 +89,7 @@ Re-read the portal when you return: if the tab is `about:blank` or a fresh new-t
 - **Cookies are credentials**: mode `0600`, path reported, never in the transcript; delete them when the arrangement ends. A portal's own "remember this device" cookie is the useful one (e.g. `trusted_device`) — read its expiry and tell the user that date, since it usually outlives the browser session by weeks.
 - **Prove an empty list instead of reporting "probably nothing"**: when a portal page says "no entries", submit the page's own export form from inside the page (`new FormData(form)` → `fetch(action, {method:'POST', body:fd, credentials:'same-origin'})`) and read the response body. A CSV with nothing but the header row is hard evidence that the list is genuinely empty rather than filtered by an unnoticed default.
 - A logged-in session is also the most trustworthy evidence about a provider's own configuration (routing tables, block/filter lists). Portal screenshots are unverifiable for a blind user — extract text and quote the exact list you read.
+- **A `Page.navigate`/CDP call that times out "waiting for the daemon" is usually transient.** Call `ensure_real_tab()` and retry that one navigation before concluding the page is unreachable — a real block answers with a challenge page or an HTTP error, not an IPC timeout.
 
 ## Verification checklist
 

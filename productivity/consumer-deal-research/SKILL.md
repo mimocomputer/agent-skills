@@ -43,6 +43,7 @@ Find the cheapest all-in offer for a consumer product or subscription across sho
 - **Label grey-market and import listings.** Marketplace/foreign-seller prices are not domestic retail with warranty; mark them so the user is not comparing unlike goods.
 - **State coverage limits.** Comparison portals are affiliate-funded and cover a subset of shops. Say "cheapest found", not "cheapest available", and name the portals you swept.
 - **Prove absence with several independent sources.** To claim "no offer exists for model X", check the brand/model index pages of more than one aggregator plus a shop's own product index. Consistent omission across independent lists is evidence; a single 404 is not.
+- **Report how long the offer lasts, not only what it costs.** The shop page usually prints only "solange der Vorrat reicht" with no end date; the binding date lives in the action terms — the provider's promo window, the tariff's "Abschlüsse bis <date>, danach gilt das Standardvolumen" clause, and the retailer's per-deal "max. bis <date>" shown on a deal aggregator. An item sold with no contract is an ongoing product: state "no end date" instead of inventing one.
 
 ## Pitfalls
 
@@ -63,4 +64,4 @@ Find the cheapest all-in offer for a consumer product or subscription across sho
 
 ## References
 
-- `references/german-mobile-contracts.md` — German mobile-contract market: network/brand map (D1/D2/o2), speed caps per provider, which portal carries which models, and the parseable row format of the simdealz offer listing.
+- `references/german-mobile-contracts.md` — German mobile-contract market: network/brand map incl. discount brands (D1/D2/o2), speed caps per provider, how to find a deal's expiry, a SIM-only (ohne Handy) tariff cheatsheet, which portal carries which models, and the parseable row format of the simdealz offer listing.
