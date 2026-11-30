@@ -130,6 +130,22 @@ Kaltstartzeit, Synthese praktisch gleich). Messskript: `$HERMES_HOME/scripts/mea
 `PiperVoice.load()` scheitert mit `INVALID_PROTOBUF: Protobuf parsing failed`. Erst `git lfs pull`
 (bzw. `git lfs install`) holt die echten ~63 MB pro Modell.
 
+### Zwei Modelle, zwei Anweisungen — beide noetig
+
+Am Telefon sind **zwei** Modelle beteiligt: die **Sprachschicht** (GPT-Live, fuehrt das Gespraech)
+und der **Hermes-Unterprozess** (hinter `frage_hermes`, fuehrt die Werkzeuge aus). Die Sperr-Meldung
+sieht nur der Unterprozess; die Stimme hoert dessen Antwort als Werkzeug-Ergebnis. Deshalb:
+
+- **Hook-Meldung** klar als Freigabe (nicht als Fehler) formulieren, mit dem Hinweis, sie nicht
+  erneut zu versuchen — sonst kuendigt der Unterprozess „Werkzeugfehler" an.
+- **Guard-Text** (`HERMES_LIVE_QUERY_GUARD`) darf **nicht** mehr anweisen, selbst eine Mail zu
+  schreiben („ohne vorher per AgentMail zu fragen"). Seit Hook + Freigabe-Dienst entstehen so
+  **doppelte** Mails: eine automatische mit Kennung und eine handgeschriebene ohne. Stattdessen:
+  „Schicke KEINE eigenen Freigabe-Mails — das erledigt der Freigabe-Dienst."
+- **Sprach-Anweisung** (`HERMES_LIVE_INSTRUCTIONS`) braucht den Satz, dass Freigabepflicht kein
+  Fehler ist und die Aktion nach Julians Bestaetigung ausgefuehrt wird — sonst erzaehlt die Stimme
+  dem Anrufer von einem „Werkzeugfehler", obwohl alles richtig lief.
+
 ## 2d. PIN rotieren (haeufige Frage)
 
 **Die massgebliche PIN steht in astdb (`inbound/pin`), nicht in `~/.hermes/inbound.env`.** Der
