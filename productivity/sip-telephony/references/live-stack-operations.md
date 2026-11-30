@@ -136,10 +136,39 @@ Eingehende Anrufe auf unsere Nummer landen im Kontext `[from-fonial]` (im Endpun
 `context=from-fonial`). Der Kontext ist eine **PIN-Schranke** (Julians Vorgabe: 1c — PIN fuer
 alle, keine Whitelist), danach Agent oder Mailbox-Menue (2c — Nachricht oder auflegen):
 
-1. `Answer()` → `Set(INBOUND_PIN=${DB(inbound/pin)})`.
-2. `Read(PIN,custom/inbound_pin,6,,1,10)` — bis zu 6 Ziffern, mit Raute abgeschlossen, 3 Versuche.
+1. `Answer()` → `Set(INBOUND_PIN=${DB(inbound/pin)})`, dazu Anrufer-ID (`CID`) und Sperrpruefung.
+2. `Read(PIN,custom/inbound_pin,6,,1,10)` — bis zu 6 Ziffern, `#` schliesst ab.
 3. Richtig → `Dial(AudioSocket/127.0.0.1:9093/${UUID()}/c(slin16))` = **gpt-live-Bruecke (Weg A)**.
-4. Falsch/leer → `Playback(custom/inbound_menu)` → `Read(OPT,1)` → „1" → `Record(…/${CALLERID(num)}_${UNIQUEID}.wav)` → Mailbox.
+4. **`*` an der PIN-Stelle** (oder nur `#`) → Mailbox-Menue; `Read(OPT,1)` → „1" →
+   `Record(…/${CALLERID(num)}_${UNIQUEID}.wav)`. **Nicht mehr `0`** — die PIN darf jede Ziffer
+   enthalten. Der `Read` konsumiert `#` (Log: `DTMF begin ignored '#'`); `*#` → `${PIN}="*"` → Menue
+   (verifiziert via `core show channels concise`: danach `Playback(custom/inbound_menu)`).
+5. **3 falsche PINs → auflegen** (`giveup`, Ansage `inbound_thanks`).
+6. **Anrufer-ID-Sperre:** Fehlversuche in astdb (`inbound/fail/<cid>`); ab **5** wird
+   `inbound/block/<cid>=${EPOCH}` gesetzt und **1 h** gesperrt (danach raeumt `DB_DELETE` auf).
+   Unbekannte Rufnummer → `CID=unbekannt`. Achtung: `database show inbound` zeigt Werte im
+   Klartext — PIN danach rotieren.
+
+### Harte Werkzeug-Sperre fuer Anrufe (pre_tool_call-Hook)
+
+Veraendernde Werkzeuge am Telefon technisch blocken (nicht nur per Prompt):
+`~/.hermes/hooks/gate_mutating.py`, registriert in `config.yaml` via
+`hooks_auto_accept: true` und `hooks.pre_tool_call` (ein Eintrag, `fail_closed: true`).
+Gemessene Fallen:
+
+1. **Payload-Feld heisst `tool_input`, nicht `args`**; Werkzeugnamen sind konkret (`terminal`,
+   `write_file`, `read_file`, `web_search`) — **nicht** `file`. Sonst greift der Hook nie.
+2. **Die Umgebung der Hook-Unterprozesse wird bereinigt** — ein env-Flag kommt als `None` an.
+   Scoping daher ueber eine **Marker-Datei mit Ablaufzeit** (`/tmp/hermes_call_gate`, Inhalt =
+   Unix-Zeit), die die Bruecke vor jeder Anrufer-Frage schreibt. TTL knapp halten (`timeout+15`),
+   sonst sperrt sie auch die eigene interaktive Sitzung mit.
+3. **Antwortformat** `{"action":"block","message":"…"}` (oder `{"decision":"block","reason":"…"}`);
+   `{}` laesst durch.
+4. **Nach jeder Skript-Aenderung** ist die Freigabe entwertet (mtime) → `hermes hooks revoke "<command>"`
+   und neu freigeben (`hermes hooks list` darf keine mtime-Warnung zeigen).
+5. **Mail-Werkzeuge erlauben**, sonst kann der Agent nicht um Erlaubnis bitten. Default-Deny fuer
+   unbekannte Werkzeuge ist beabsichtigt.
+6. **Luecken schliessen:** `unlink`, `shred`, `rename` sowie `find … -delete/-exec` mit sperren.
 
 Bausteine:
 
