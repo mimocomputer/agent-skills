@@ -45,7 +45,7 @@ curl -s -X POST https://api.browser-use.com/api/v3/browsers \
 - `proxyCountryCode` is **lowercase ISO-2**; `timeout` is minutes and 240 is the ceiling.
 - `profileId` (a stored browser profile) is what carries cookies across sessions; omit it for a disposable browser.
 - The response holds `id`, `cdpUrl` (control) and `liveUrl` (human view). Keep it in a per-target file such as `~/.hermes/<target>/session.json` with `0600`.
-- Status/cleanup: `GET https://api.browser-use.com/api/v3/browsers` lists sessions; stop one via `POST .../browsers/{id}/stop`.
+- Status/cleanup: `GET https://api.browser-use.com/api/v3/browsers` lists sessions (returns `{items:[...]}`); stop one with `PATCH .../browsers/{id}` and body `{"action":"stop"}`. The old `POST .../browsers/{id}/stop` returns 404 — do not use it. Leaving a session running burns proxy/browser cost until its timeout.
 
 ### 2. Hand the live view to the human
 
